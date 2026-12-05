@@ -114,14 +114,15 @@ function readNote(s, i){
   while(j < s.length && (s[j] === '#' || s[j] === 'b')){ acc += s[j]; j++; }
   if(j < s.length && s[j] >= '1' && s[j] <= '7'){
     const digit = +s[j]; j++;
-    let oct = 0, dash = 0;
+    let oct = 0, dash = 0, dot = false;
     while(j < s.length){
-      if(s[j] === '.'){ oct++; j++; }
-      else if(s[j] === ','){ oct--; j++; }
-      else if(s[j] === '-'){ dash++; j++; }
+      if(s[j] === '.'){ dot = true; j++; }                    // 附点（时值 ×1.5）
+      else if(s[j] === '\'' || s[j] === '·'){ oct++; j++; }    // 高八度点
+      else if(s[j] === ','){ oct--; j++; }                     // 低八度点
+      else if(s[j] === '-'){ dash++; j++; }                    // 延长 1 拍
       else break;
     }
-    return {note:{digit, acc, oct, dash, rest:false}, next:j};
+    return {note:{digit, acc, oct, dash, dot, rest:false}, next:j};
   }
   if(j < s.length && s[j] === '0'){
     j++;
@@ -268,6 +269,7 @@ function buildFlat(tonicPc, parenBeats, octShift){
       if(cell.type === 'space'){ out.push({type:'space', line:li}); return; }
       cell.notes.forEach((n, idx) => {
         let dur = cell.paren ? parenBeats : 1;
+        if(n.dot) dur *= 1.5;                    // 附点
         if(n.dash) dur += n.dash;
         const rec = {type:'note', n, line:li, beat, dur, paren:cell.paren, idx,
                      gfirst: cell.paren && idx === 0,
@@ -281,6 +283,7 @@ function buildFlat(tonicPc, parenBeats, octShift){
 
 function renderInto(container, tonicPc, opts){
   const {showNames, showFing, parenBeats, octShift, harmPc, sameKey, layout} = opts;
+  const bpb = opts.bpb || 4;                       // 每小节拍数（4/4、3/4、2/4…）
   const flatNotes = buildFlat(tonicPc, parenBeats, octShift);
   const lines = [], nameRows = [], fingRows = [];
   const ensure = i => { while(lines.length <= i){ lines.push(''); nameRows.push(''); fingRows.push(''); } };
@@ -289,9 +292,9 @@ function renderInto(container, tonicPc, opts){
     ensure(rec.line);
     if(rec.type === 'space'){ lines[rec.line] += '<span class="space"></span>'; return; }
     const n = rec.n;
-    const bar = Math.floor(rec.beat/4);
+    const bar = Math.floor(rec.beat/bpb);
     if(bar > prevStartBar){
-      lines[rec.line] += (Math.abs(rec.beat % 4) < 1e-6) ? '<span class="bar"></span>' : '<span class="bar thin"></span>';
+      lines[rec.line] += (Math.abs(rec.beat % bpb) < 1e-6) ? '<span class="bar"></span>' : '<span class="bar thin"></span>';
       barCount++;
     }
     prevStartBar = bar;
@@ -299,12 +302,14 @@ function renderInto(container, tonicPc, opts){
     const named = noteSpelled(n, tonicPc, octShift);
     const written = noteWritten(n, tonicPc);
     const fg = fingering(midi, harmPc, sameKey, layout, named);
-    let lines2 = 0, dot = false;
+    let lines2 = 0, dot = false, holds = 0;
     if(!n.rest){
+      const fr = rec.dur - Math.floor(rec.dur - 1e-9);        // 时值的小数部分
       if(Math.abs(rec.dur - 0.5) < 1e-6) lines2 = 1;
       else if(Math.abs(rec.dur - 0.25) < 1e-6) lines2 = 2;
       else if(Math.abs(rec.dur - 0.75) < 1e-6){ lines2 = 1; dot = true; }
-      else if(Math.abs(rec.dur - 1.5) < 1e-6){ dot = true; }
+      else if(Math.abs(fr - 0.5) < 1e-6){ dot = true; holds = Math.max(0, Math.floor(rec.dur) - 1); }
+      else if(Math.abs(fr) < 1e-6 && rec.dur >= 2) holds = rec.dur - 1;   // 二分/全音符画延音线
     }
     const durs = lines2 ? Array.from({length:lines2}, () => '<i></i>').join('') : '';
     const cls = 'note' + (rec.paren?' grp':'') + (rec.gfirst?' gfirst':'') + (rec.glast?' glast':'');
@@ -318,7 +323,7 @@ function renderInto(container, tonicPc, opts){
     let html = '';
     html += `<span class="${cls}" title="${tip}" data-b="${rec.beat}" data-d="${rec.dur}" data-m="${midi==null?'':midi}">
         <span class="up">${n.oct>0?'<i></i>':''}</span>
-        <span class="mid">${n.acc?`<span class="acc">${n.acc==='#'?'♯':'♭'}</span>`:''}<span class="num">${n.rest?'0':n.digit}</span>${dot?'<span class="rdot">·</span>':''}</span>
+        <span class="mid">${n.acc?`<span class="acc">${n.acc==='#'?'♯':'♭'}</span>`:''}<span class="num">${n.rest?'0':n.digit}</span>${dot?'<span class="rdot">·</span>':''}${holds?`<span class="hold">${'-'.repeat(holds)}</span>`:''}</span>
         <span class="bot"><span class="durs">${durs}</span><span class="dn">${n.oct<0?'<i></i>':''}</span></span>
       </span>`;
     lines[rec.line] += html;
@@ -348,6 +353,12 @@ const el = id => document.getElementById(id);
 function currentKey(){ const v = parseInt(el('keySel').value, 10); return (v>=0 && v<=11) ? v : 0; }
 function currentHarmPc(){ return el('harmSel').value === 'key' ? currentKey() : 0; }
 function currentLayout(){ const v = el('layoutSel').value; return (v === 'richter') ? 'richter' : 'solo'; }
+/* 拍号：曲目自带（4/4、3/4、2/4…），工具栏不改 */
+function songTime(){
+  const t = String((window.CURRENT_SONG || {}).time || '4/4').replace(/\s/g,'');
+  return /^[2-9]\/[2-9]$/.test(t) ? t : '4/4';
+}
+function songBpb(){ return parseInt(songTime(), 10) || 4; }
 function parenBeats(){ const v = parseFloat(el('rhythmSel').value); return (v>0) ? v : 0.5; }
 
 function renderAll(){
@@ -359,11 +370,13 @@ function renderAll(){
     octShift: parseInt(el('octSel').value, 10),
     harmPc: currentHarmPc(),
     sameKey: el('harmSel').value === 'key',
-    layout: currentLayout()
+    layout: currentLayout(),
+    bpb: songBpb()
   };
   allNotes = [];
   const r = renderInto(el('score'), tonic, opts);
   el('mKey').textContent = '1=' + KEY_NAME[tonic];
+  el('mTime').textContent = songTime();
   el('mBpm').textContent = el('bpm').value;
   el('mBar').textContent = r.barCount;
   el('harmKeyName').textContent = KEY_NAME[opts.harmPc];

@@ -47,7 +47,7 @@
   .note .mid{display:flex;align-items:baseline;justify-content:center;line-height:1}
   .note .acc{font-size:.78em;margin-right:-.06em;transform:translateY(-.18em)}
   .note .num{font-size:2.15em;font-weight:700;font-family:Georgia,"Times New Roman",serif}
-  .note .rdot{font-size:1.1em;font-weight:700;margin-left:.05em;transform:translateY(-.55em)}
+  .note .rdot{font-size:1.1em;font-weight:700;margin-left:.05em;transform:translateY(-.02em)}
   .note .bot{display:flex;flex-direction:column;align-items:center;min-height:.34em}
   .note .durs{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
   .note .durs i{display:block;height:2px;background:var(--ink);width:.62em;border-radius:1px}
@@ -130,3 +130,13 @@
   .sc-tags{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px}
   .tag-chip{font-size:11.5px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
   .sc-go{margin-top:14px;font-size:12.5px;color:var(--accent2);letter-spacing:.04em}
+  /* ---------- 搜索与分类 ---------- */
+  .searchbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:24px}
+  .searchbar input[type=text]{flex:1;min-width:240px;max-width:440px;padding:8px 12px;font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{font-size:12.5px;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 13px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .result-count{font-size:12.5px;color:var(--sub)}
+  .song-list.off{display:none}
+  .note .hold{font-size:1.15em;font-weight:700;margin-left:.08em;transform:translateY(-.06em)}

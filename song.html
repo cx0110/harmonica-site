@@ -83,7 +83,7 @@
 
   <div class="card hidden" id="editCard" style="padding:16px;margin-bottom:22px">
     <textarea id="editor" spellcheck="false"></textarea>
-    <div class="hint">可直接改谱后自动重绘。记谱扩展写法：<code>0</code> 休止、<code>.</code> 高八度点、<code>,</code> 低八度点、<code>-</code> 延长 1 拍、<code>#</code>/<code>b</code> 升降号、<code>( )</code> 括号音。</div>
+    <div class="hint">可直接改谱后自动重绘。记谱扩展写法：<code>0</code> 休止、<code>.</code> 附点（时值 ×1.5）、<code>'</code>/<code>·</code> 高八度点、<code>,</code> 低八度点、<code>-</code> 延长 1 拍、<code>#</code>/<code>b</code> 升降号、<code>( )</code> 括号音。拍号按曲目设定，改谱不改拍号。</div>
     <div class="ctl" style="margin-top:10px"><button id="restore" class="ghost">↺ 还原原谱</button></div>
   </div>
 
@@ -93,7 +93,7 @@
       <div style="font-size:13px;color:var(--sub)" id="sheetArtist"></div>
       <div class="meta">
         <div><b id="mKey">1=B</b>调号</div>
-        <div><b>4/4</b>拍号</div>
+        <div><b id="mTime">4/4</b>拍号</div>
         <div><b id="mBpm">76</b>BPM</div>
         <div><b id="mBar">—</b>小节</div>
       </div>
