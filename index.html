@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>口琴简谱库</title>
+<meta name="description" content="口琴简谱可视化站点：数字谱 + 音名 + 半音阶口琴指法（深/半），可播放、可编辑、可打印。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="topnav">
+    <a class="brand" href="index.html">口琴简谱</a>
+    <span class="crumb">曲库</span>
+  </nav>
+
+  <header>
+    <h1>口琴简谱库</h1>
+    <div class="sub">把数字谱变成<b>看得懂、吹得响</b>的简谱：级数 + 音名 + 半音阶口琴指法（深 / 半）。<br>
+      每首曲子都能播放、改谱、换调号、换口琴、打印成 PDF。</div>
+  </header>
+
+  <div id="songList" class="song-list"></div>
+
+  <div class="card info" style="margin-top:26px">
+    <h3>这个站是怎么做的</h3>
+    <ul>
+      <li><b>纯静态</b>：没有后端、没有构建步骤，HTML + CSS + JavaScript 三个文件组。丢到任意静态托管（GitHub Pages / Netlify / Vercel / 本地双击打开）都能跑。</li>
+      <li><b>每首曲子一份数据</b>：数字谱、歌词、原版对照谱、说明文字都放在 <code>assets/songs.js</code> 里的一条记录里，页面按 <code>?id=</code> 取用。加新曲子只要往数组里加一条。</li>
+      <li><b>指法按你的琴型算</b>：12 孔 Solo 与 10 孔里希特两套布局都能选；<b>深</b>＝按住变音键升半音，<b>半</b>＝半压变音键降半音。选孔先看<b>记谱拼写能不能对上</b>（E♭ 吹成 E♭ 而不是等音 D♯），对不上才按「♯ 优先深、♭ 优先半」兜底。</li>
+      <li><b>不替你改谱</b>：页面只把你给的数字谱原样渲染，音名与指法是按约定推出来的，不是「纠正」的结果。推算假设都写在每首曲子的说明里。</li>
+      <li><b>怎么上线</b>：这是一个纯静态站点，把整个目录推到 GitHub 仓库，仓库 Settings → Pages → Source 选 <code>Deploy from a branch</code>（main / root），一两分钟后就是 <code>https://&lt;用户名&gt;.github.io/&lt;仓库名&gt;/</code>；Netlify、Vercel、Cloudflare Pages 同理，指向这个目录即可，不需要构建命令。</li>
+    </ul>
+  </div>
+
+  <footer>
+    <span>口琴简谱站 · 静态页面，可自行部署到 GitHub Pages</span>
+  </footer>
+</div>
+
+<script src="assets/songs.js"></script>
+<script>
+(function(){
+  var songs = window.SONGS || [];
+  var box = document.getElementById('songList');
+  if(!songs.length){ box.innerHTML = '<p class="hint">曲库还是空的——去 assets/songs.js 里加一条吧。</p>'; return; }
+  box.innerHTML = songs.map(function(s){
+    var keyName = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'][s.key == null ? 0 : s.key];
+    return '<a class="song-card" href="song.html?id=' + encodeURIComponent(s.id) + '">'
+      + '<div class="sc-title">' + s.title + '</div>'
+      + '<div class="sc-meta">' + s.artist + (s.year ? ' · ' + s.year : '') + '</div>'
+      + '<div class="sc-work">' + (s.work || '') + '</div>'
+      + '<div class="sc-tags"><span class="tag-chip">1=' + keyName + '</span>'
+      + '<span class="tag-chip">' + (s.bpm || '') + ' BPM</span>'
+      + '<span class="tag-chip">4/4</span></div>'
+      + '<div class="sc-go">打开谱子 →</div>'
+      + '</a>';
+  }).join('');
+})();
+</script>
+</body>
+</html>
