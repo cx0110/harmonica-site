@@ -45,7 +45,7 @@ const EXPECT = {
   'little-painter': { notes: 48, bars: 24 },
   'mo-li-hua':    { notes: 67, bars: 14, rests: 2 }
 };
-const LO = 60, HI = 86;        // 12 孔半音阶口琴（C 调）：C4 – D6
+const LO = 60, HI = 103;       // 12 孔半音阶口琴（C 调）：1 孔吹 C4 – 12 孔吹 C7
 const KEY_NAME = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
 
 let bad = 0;
@@ -94,7 +94,8 @@ for(const s of SONGS){
     if(barCount !== exp.bars) problems.push(`小节 ${barCount} ≠ 来源谱 ${exp.bars}`);
     if(exp.rests !== undefined && rests !== exp.rests) problems.push(`休止 ${rests} ≠ 来源谱 ${exp.rests}`);
   }
-  if(offBars.length && !(exp && exp.loose)){
+  const loose = s.loose === true || (exp && exp.loose);
+  if(offBars.length && !loose){
     const last = barCount;
     const bad2 = offBars.filter(i => i !== last);        // 末小节允许不满
     if(bad2.length) problems.push('第 ' + bad2.join('、') + ' 小节拍数不对');

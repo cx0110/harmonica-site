@@ -73,6 +73,12 @@
         <option value="richter">10 孔里希特</option>
       </select>
     </div>
+    <div class="ctl"><label>每行</label><select id="barsSel">
+      <option value="2">2 小节</option>
+      <option value="4" selected>4 小节</option>
+      <option value="8">8 小节</option>
+      <option value="16">16 小节</option>
+    </select></div>
     <div class="ctl"><label>八度</label><select id="octSel"><option value="0">原位</option><option value="1">高八度</option><option value="-1">低八度</option></select></div>
     <div class="ctl"><label>速度</label><input type="range" id="bpm" min="40" max="160" value="76"><span id="bpmVal">76</span> BPM</div>
     <div class="ctl"><button id="play">▶ 播放</button><button class="ghost" id="stop">停止</button></div>

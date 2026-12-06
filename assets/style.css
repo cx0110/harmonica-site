@@ -33,40 +33,43 @@
   input[type=range]{width:120px;accent-color:var(--accent)}
   .grow{flex:1}
   /* ---------- 谱面 ---------- */
-  .sheet{padding:26px 22px 22px;overflow-x:auto}
+  .sheet{--slot:1.15em;padding:22px 18px 18px;overflow-x:auto;position:relative}
+  #score{padding-left:3.2em}                    /* 左边留出「音名 / 指法」的标注栏 */
   .sheet-head{display:flex;align-items:flex-end;gap:18px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:16px;flex-wrap:wrap}
   .sheet-title{font-size:22px;font-weight:700;letter-spacing:.08em}
   .meta{display:flex;gap:20px;margin-left:auto;font-size:13px;color:var(--sub);text-align:left}
   .meta b{display:block;color:var(--ink);font-size:14px}
-  .row{display:flex;align-items:flex-end;gap:4px;padding:9px 2px 4px;min-height:46px}
-  .row + .row{border-top:1px dashed var(--line)}
-  .note{position:relative;display:inline-grid;grid-template-rows:auto auto auto;justify-items:center;align-items:end;
-        min-width:1.4em;padding:0 2px;cursor:default}
-  .note .up{height:.34em;display:flex;align-items:center}
-  .note .up i,.note .dn i{width:.16em;height:.16em;border-radius:50%;background:var(--ink);display:block}
+  .row{display:flex;align-items:flex-end;gap:2px;padding:8px 2px 4px;min-height:40px}
+  .row:not(:first-child){border-top:1px dashed var(--line);margin-top:6px}
+  .note{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-end;
+        flex:0 0 auto;min-width:calc(var(--n,1) * var(--slot));padding:0 1px;cursor:default}
+  .note .up{height:.32em;display:flex;align-items:center}
+  .note .up i,.note .dn i{width:.15em;height:.15em;border-radius:50%;background:var(--ink);display:block}
   .note .mid{display:flex;align-items:baseline;justify-content:center;line-height:1}
   .note .acc{font-size:.78em;margin-right:-.06em;transform:translateY(-.18em)}
-  .note .num{font-size:2.15em;font-weight:700;font-family:Georgia,"Times New Roman",serif}
-  .note .rdot{font-size:1.1em;font-weight:700;margin-left:.05em;transform:translateY(-.02em)}
-  .note .bot{display:flex;flex-direction:column;align-items:center;min-height:.34em}
+  .note .num{font-size:1.62em;font-weight:600;font-family:Georgia,"Times New Roman",serif}
+  .note .rdot{font-size:1.05em;font-weight:700;margin-left:.05em;transform:translateY(-.02em)}
+  .note .bot{display:flex;flex-direction:column;align-items:center;min-height:.32em}
   .note .durs{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
-  .note .durs i{display:block;height:2px;background:var(--ink);width:.62em;border-radius:1px}
-  .note .dn{height:.2em;display:flex;align-items:center}
+  .note .durs i{display:block;height:2px;background:var(--ink);width:.6em;border-radius:1px}
+  .note .dn{height:.18em;display:flex;align-items:center}
   .note.grp .num{color:var(--accent2)}
   /* 括号音：用伪元素画括号，避免与相邻音符抢位置 */
   .note.gfirst::before,.note.glast::after{
     content:'';position:absolute;top:.05em;bottom:.05em;width:.46em;
-    font-size:2.15em;line-height:1;color:var(--sub);opacity:.8;
+    font-size:1.62em;line-height:1;color:var(--sub);opacity:.8;
     display:flex;align-items:center;justify-content:center;pointer-events:none}
-  .note.gfirst::before{content:'(';left:-.3em}
-  .note.glast::after{content:')';right:-.3em}
-  .bar{align-self:stretch;width:0;border-left:2px solid var(--ink);margin:0 6px;min-height:38px}
-  .bar.thin{border-left:1px solid var(--sub);opacity:.55}
+  .note.gfirst::before{content:'(';left:-.28em}
+  .note.glast::after{content:')';right:-.28em}
+  .bar{align-self:stretch;width:0;flex:0 0 auto;border-left:2px solid var(--ink);margin:0 5px;min-height:34px}
+  .bar.end{opacity:.85}
   .space{width:.55em}
   /* 音名 / 指法 行 */
-  .lr{display:flex;align-items:center;gap:2px;min-height:20px}
-  .lr .tag{font-size:11px;color:var(--sub);margin-right:8px;letter-spacing:.08em;white-space:nowrap}
-  .lr .cell{font-size:11px;color:var(--sub);min-width:1.35em;text-align:center;white-space:nowrap;font-family:Georgia,serif}
+  .lr{position:relative;display:flex;align-items:center;gap:2px;min-height:18px}
+  .lr .tag{position:absolute;left:-3.05em;top:50%;transform:translateY(-50%);
+           font-size:11px;color:var(--sub);letter-spacing:.06em;white-space:nowrap}
+  .lr .cell{font-size:10.5px;color:var(--sub);flex:0 0 auto;
+             min-width:calc(var(--n,1) * var(--slot));text-align:center;white-space:nowrap;font-family:Georgia,serif}
   .lr .cell.warn{color:var(--accent)}
   .lr .cell.deep{color:#2563eb;font-weight:600}
   .lr .cell.half{color:#b45309;font-weight:600}
@@ -139,4 +142,4 @@
   .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .result-count{font-size:12.5px;color:var(--sub)}
   .song-list.off{display:none}
-  .note .hold{font-size:1.15em;font-weight:700;margin-left:.08em;transform:translateY(-.06em)}
+  .note .hold{font-size:1.05em;font-weight:700;margin-left:.06em;letter-spacing:.02em;transform:translateY(-.04em)}

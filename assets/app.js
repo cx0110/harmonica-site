@@ -114,19 +114,39 @@ function readNote(s, i){
   while(j < s.length && (s[j] === '#' || s[j] === 'b')){ acc += s[j]; j++; }
   if(j < s.length && s[j] >= '1' && s[j] <= '7'){
     const digit = +s[j]; j++;
-    let oct = 0, dash = 0, dot = false;
+    let oct = 0, dash = 0, dot = false, us = 0, abs = 0;
     while(j < s.length){
       if(s[j] === '.'){ dot = true; j++; }                    // 附点（时值 ×1.5）
       else if(s[j] === '\'' || s[j] === '·'){ oct++; j++; }    // 高八度点
       else if(s[j] === ','){ oct--; j++; }                     // 低八度点
-      else if(s[j] === '-'){ dash++; j++; }                    // 延长 1 拍
+      else if(s[j] === '-'){ dash++; j++; }                    // 增时线：每个 +1 拍
+      else if(s[j] === '_'){ us++; j++; }                      // 减时线：每条减半（1 条=八分）
+      else if(s[j] === '@'){                                   // 绝对时值（拍），如 5@0.75
+        let k = j + 1, t = '';
+        while(k < s.length && /[0-9.]/.test(s[k])){ t += s[k]; k++; }
+        if(t){ abs = parseFloat(t); j = k; } else j++;
+      }
       else break;
     }
-    return {note:{digit, acc, oct, dash, dot, rest:false}, next:j};
+    const f = Math.pow(0.5, us);
+    return {note:{digit, acc, oct, dash, dot, f, abs, rest:false}, next:j};
   }
   if(j < s.length && s[j] === '0'){
     j++;
-    return {note:{digit:0, acc:'', oct:0, dash:0, rest:true}, next:j};
+    let dash = 0, dot = false, us = 0, abs = 0;
+    while(j < s.length){
+      if(s[j] === '.'){ dot = true; j++; }
+      else if(s[j] === '-'){ dash++; j++; }
+      else if(s[j] === '_'){ us++; j++; }
+      else if(s[j] === '@'){
+        let k = j + 1, t = '';
+        while(k < s.length && /[0-9.]/.test(s[k])){ t += s[k]; k++; }
+        if(t){ abs = parseFloat(t); j = k; } else j++;
+      }
+      else break;
+    }
+    const f = Math.pow(0.5, us);
+    return {note:{digit:0, acc:'', oct:0, dash, dot, f, abs, rest:true}, next:j};
   }
   return {note:null, next:j};
 }
@@ -255,6 +275,12 @@ function fingLabel(fg){
   if(!fg || !fg.hole) return '—';
   return (MODE_TAG[fg.mode] || '') + fg.type + fg.hole;
 }
+/* 指法行用的紧凑写法：只写「吹3 / 吸3」，深/半靠颜色区分（见指法图例），
+   这样八分音符密集的一小节里也不会挤成一团 */
+function fingCell(fg){
+  if(!fg || !fg.hole) return '—';
+  return fg.type + fg.hole;
+}
 
 /* ============================ 渲染 ============================ */
 let rawText = '';
@@ -268,9 +294,10 @@ function buildFlat(tonicPc, parenBeats, octShift){
     row.forEach(cell => {
       if(cell.type === 'space'){ out.push({type:'space', line:li}); return; }
       cell.notes.forEach((n, idx) => {
-        let dur = cell.paren ? parenBeats : 1;
+        let dur = (cell.paren ? parenBeats : 1) * (n.f || 1);   // f：减时线系数
+        if(n.abs) dur = n.abs;                   // @ 绝对时值（拍）
         if(n.dot) dur *= 1.5;                    // 附点
-        if(n.dash) dur += n.dash;
+        if(n.dash) dur += n.dash;                // 增时线：每个 - 再延一拍
         const rec = {type:'note', n, line:li, beat, dur, paren:cell.paren, idx,
                      gfirst: cell.paren && idx === 0,
                      glast:  cell.paren && idx === cell.notes.length - 1};
@@ -283,21 +310,26 @@ function buildFlat(tonicPc, parenBeats, octShift){
 
 function renderInto(container, tonicPc, opts){
   const {showNames, showFing, parenBeats, octShift, harmPc, sameKey, layout} = opts;
-  const bpb = opts.bpb || 4;                       // 每小节拍数（4/4、3/4、2/4…）
+  const bpb = opts.bpb || 4;                              // 每小节拍数（4/4、3/4、2/4…）
+  const barsPerRow = Math.max(1, opts.barsPerRow || 4);   // 一行放几小节
   const flatNotes = buildFlat(tonicPc, parenBeats, octShift);
-  const lines = [], nameRows = [], fingRows = [];
-  const ensure = i => { while(lines.length <= i){ lines.push(''); nameRows.push(''); fingRows.push(''); } };
-  let barCount = 0, prevStartBar = 0;
-  flatNotes.forEach(rec => {
-    ensure(rec.line);
-    if(rec.type === 'space'){ lines[rec.line] += '<span class="space"></span>'; return; }
+  const notes = flatNotes.filter(r => r.type === 'note');
+  if(!notes.length){ container.innerHTML = ''; return {barCount:0, totalBeats:0}; }
+
+  /* 按小节重新排行：一行 = barsPerRow 个小节，行末收一条小节线（跟正式简谱一样） */
+  const barOf = rec => Math.floor(rec.beat / bpb);
+  const rowOf = rec => Math.floor(barOf(rec) / barsPerRow);
+  const rowCount = Math.max.apply(null, notes.map(rowOf)) + 1;
+  const lineHTML = new Array(rowCount).fill('');
+  const nameHTML = new Array(rowCount).fill('');
+  const fingHTML = new Array(rowCount).fill('');
+
+  let prevBar = -1, prevRow = -1;
+  notes.forEach(rec => {
     const n = rec.n;
-    const bar = Math.floor(rec.beat/bpb);
-    if(bar > prevStartBar){
-      lines[rec.line] += (Math.abs(rec.beat % bpb) < 1e-6) ? '<span class="bar"></span>' : '<span class="bar thin"></span>';
-      barCount++;
-    }
-    prevStartBar = bar;
+    const bar = barOf(rec), row = rowOf(rec);
+    if(bar !== prevBar && row === prevRow) lineHTML[row] += '<span class="bar"></span>';  // 同一行里的小节线
+    prevBar = bar; prevRow = row;
     const midi = notePitch(n, tonicPc, octShift);
     const named = noteSpelled(n, tonicPc, octShift);
     const written = noteWritten(n, tonicPc);
@@ -305,9 +337,13 @@ function renderInto(container, tonicPc, opts){
     let lines2 = 0, dot = false, holds = 0;
     if(!n.rest){
       const fr = rec.dur - Math.floor(rec.dur - 1e-9);        // 时值的小数部分
-      if(Math.abs(rec.dur - 0.5) < 1e-6) lines2 = 1;
-      else if(Math.abs(rec.dur - 0.25) < 1e-6) lines2 = 2;
-      else if(Math.abs(rec.dur - 0.75) < 1e-6){ lines2 = 1; dot = true; }
+      if(rec.dur < 1){                                        // 八分/十六分/三十二分（及附点）
+        const table = [[0.5,1],[0.25,2],[0.125,3],[0.0625,4]];
+        for(const [v,k] of table){
+          if(Math.abs(rec.dur - v) < 1e-6){ lines2 = k; break; }
+          if(Math.abs(rec.dur - v*1.5) < 1e-6){ lines2 = k; dot = true; break; }
+        }
+      }
       else if(Math.abs(fr - 0.5) < 1e-6){ dot = true; holds = Math.max(0, Math.floor(rec.dur) - 1); }
       else if(Math.abs(fr) < 1e-6 && rec.dur >= 2) holds = rec.dur - 1;   // 二分/全音符画延音线
     }
@@ -320,32 +356,35 @@ function renderInto(container, tonicPc, opts){
              + ' · ' + (fg && fg.hole
                 ? fingLabel(fg) + ' 孔' + (fg.mode==='deep' ? '（按住变音键，升半音）' : fg.mode==='half' ? '（半压变音键，降半音）' : '')
                 : '这把位吹不出'));
+    const slots = Math.max(1, rec.dur);          // 延音线要占位置，别跟下一个音挤上
     let html = '';
-    html += `<span class="${cls}" title="${tip}" data-b="${rec.beat}" data-d="${rec.dur}" data-m="${midi==null?'':midi}">
+    html += `<span class="${cls}" style="--n:${slots}" title="${tip}" data-b="${rec.beat}" data-d="${rec.dur}" data-m="${midi==null?'':midi}">
         <span class="up">${n.oct>0?'<i></i>':''}</span>
         <span class="mid">${n.acc?`<span class="acc">${n.acc==='#'?'♯':'♭'}</span>`:''}<span class="num">${n.rest?'0':n.digit}</span>${dot?'<span class="rdot">·</span>':''}${holds?`<span class="hold">${'-'.repeat(holds)}</span>`:''}</span>
         <span class="bot"><span class="durs">${durs}</span><span class="dn">${n.oct<0?'<i></i>':''}</span></span>
       </span>`;
-    lines[rec.line] += html;
-    if(showNames) nameRows[rec.line] += `<span class="cell">${named}</span>`;
+    lineHTML[row] += html;
+    if(showNames) nameHTML[row] += `<span class="cell" style="--n:${slots}">${named}</span>`;
     if(showFing){
       const fcls = fg && fg.hole ? (fg.mode==='deep' ? ' deep' : fg.mode==='half' ? ' half' : '') : (fg && fg.warn ? ' warn' : '');
-      fingRows[rec.line] += `<span class="cell${fcls}">${fingLabel(fg)}</span>`;
+      fingHTML[row] += `<span class="cell${fcls}" style="--n:${slots}" title="${fingLabel(fg)}">${fingCell(fg)}</span>`;
     }
     allNotes.push({el:null, rec, midi, named, fg});
   });
+  /* 行末收一条小节线 */
+  for(let i = 0; i < rowCount; i++) lineHTML[i] += '<span class="bar end"></span>';
+
   let out = '';
-  lines.forEach((h, i) => {
-    if(!h.trim()) return;
-    out += `<div class="row">${h}</div>`;
-    if(showNames) out += `<div class="lr"><span class="tag">音名</span>${nameRows[i]}</div>`;
-    if(showFing)  out += `<div class="lr"><span class="tag">指法</span>${fingRows[i]}</div>`;
-  });
+  for(let i = 0; i < rowCount; i++){
+    out += `<div class="row">${lineHTML[i]}</div>`;
+    if(showNames) out += `<div class="lr"><span class="tag">音名</span>${nameHTML[i]}</div>`;
+    if(showFing)  out += `<div class="lr"><span class="tag">指法</span>${fingHTML[i]}</div>`;
+  }
   container.innerHTML = out;
   const els = container.querySelectorAll('.note');
   for(let i = 0; i < els.length && i < allNotes.length; i++) allNotes[i].el = els[i];
-  const totalBeats = flatNotes.reduce((a, r) => a + (r.type === 'note' ? r.dur : 0), 0);
-  return {barCount, totalBeats};
+  const totalBeats = notes.reduce((a, r) => a + r.dur, 0);
+  return {barCount: barOf(notes[notes.length-1]) + 1, totalBeats};
 }
 
 /* ============================ 主流程 ============================ */
@@ -359,6 +398,8 @@ function songTime(){
   return /^[2-9]\/[2-9]$/.test(t) ? t : '4/4';
 }
 function songBpb(){ return parseInt(songTime(), 10) || 4; }
+/* 一行放几小节（工具栏可调） */
+function barsPerRow(){ const v = parseInt(el('barsSel').value, 10); return (v >= 1) ? v : 4; }
 function parenBeats(){ const v = parseFloat(el('rhythmSel').value); return (v>0) ? v : 0.5; }
 
 function renderAll(){
@@ -371,7 +412,8 @@ function renderAll(){
     harmPc: currentHarmPc(),
     sameKey: el('harmSel').value === 'key',
     layout: currentLayout(),
-    bpb: songBpb()
+    bpb: songBpb(),
+    barsPerRow: barsPerRow()
   };
   allNotes = [];
   const r = renderInto(el('score'), tonic, opts);
@@ -440,7 +482,9 @@ function buildFingTable(){
   el('fingLegend').innerHTML = '<b>指法读法</b>：<span class="plain">吹3</span> 直接吹 · '
     + '<span class="deep">深吹3</span> 按住变音键，音升半音 · '
     + '<span class="half">半吹3</span> 半压变音键，音降半音 · '
-    + '<span class="warn">—</span> 这把位实在吹不出的音';
+    + '<span class="warn">—</span> 这把位实在吹不出的音'
+    + '<br><b>谱面下方「指法」行</b>为了排得下，只写「吹3 / 吸3」这样的短写法，'
+    + '按住变音键的用<span class="deep">蓝色</span>、半压的用<span class="half">橙色</span>标出来，鼠标停在音符上也有完整写法。';
 }
 function buildRef(){
   const s = window.CURRENT_SONG || {};
@@ -452,10 +496,13 @@ function buildRef(){
 function buildLyrics(){ el('lyrics').innerHTML = (window.CURRENT_SONG || {}).lyrics || ''; }
 
 /* ============================ 播放 ============================ */
-let ctx = null, playing = false, playTimer = null, playEls = [];
+let ctx = null, playing = false, playTimer = null, playEls = [], activeOsc = [];
 function stop(){
   playing = false;
   if(playTimer){ cancelAnimationFrame(playTimer); playTimer = null; }
+  /* 关键：把已经排进音频时间线的振荡器掐掉，否则「停止」只是画面停，声音还在放 */
+  activeOsc.forEach(o => { try{ o.stop(); }catch(e){} try{ o.disconnect(); }catch(e){} });
+  activeOsc = [];
   playEls.forEach(e => e.classList.remove('playing'));
   playEls = [];
 }
@@ -465,32 +512,37 @@ function play(){
   if(ctx.state === 'suspended') ctx.resume();
   const bpm = parseInt(el('bpm').value, 10);
   const spb = 60/bpm;
-  const notes = allNotes.filter(n => n.rec && n.midi != null);
+  const seq = allNotes.filter(n => n.rec);          // 含休止，休止也占时间，节奏才准
   const t0 = ctx.currentTime + 0.12;
   let t = t0;
-  notes.forEach(n => {
-    const dur = Math.max(0.08, n.rec.dur * spb * 0.92);
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = 440 * Math.pow(2, (n.midi - 69)/12);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.22, t + 0.02);
-    g.gain.setValueAtTime(0.22, t + dur*0.6);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g).connect(ctx.destination);
-    osc.start(t); osc.stop(t + dur + 0.05);
-    n.t0 = t; n.t1 = t + dur;
+  const sounded = [];
+  seq.forEach(n => {
+    if(n.midi != null){
+      const dur = Math.max(0.08, n.rec.dur * spb * 0.92);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 440 * Math.pow(2, (n.midi - 69)/12);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.02);
+      g.gain.setValueAtTime(0.22, t + dur*0.6);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t); osc.stop(t + dur + 0.05);
+      activeOsc.push(osc);
+      n.t0 = t; n.t1 = t + n.rec.dur * spb;
+      sounded.push(n);
+    }
     t += n.rec.dur * spb;
   });
   const end = t;
   playing = true;
-  playEls = notes.map(n => n.el).filter(Boolean);
+  playEls = sounded.map(n => n.el).filter(Boolean);
   function tick(){
     if(!playing) return;
     const now = ctx.currentTime;
     let act = null;
-    notes.forEach(n => { if(now >= n.t0 && now < n.t1) act = n; });
+    sounded.forEach(n => { if(now >= n.t0 && now < n.t1) act = n; });
     playEls.forEach(e => e.classList.remove('playing'));
     if(act && act.el){
       act.el.classList.add('playing');
@@ -508,7 +560,7 @@ function play(){
 }
 
 /* ============================ 事件 ============================ */
-['keySel','cmpSel','rhythmSel','harmSel','layoutSel','octSel','showNames','showFing'].forEach(id => {
+['keySel','cmpSel','rhythmSel','harmSel','layoutSel','octSel','barsSel','showNames','showFing'].forEach(id => {
   el(id).addEventListener('change', () => { stop(); renderAll(); });
 });
 el('bpm').addEventListener('input', () => { el('bpmVal').textContent = el('bpm').value; el('mBpm').textContent = el('bpm').value; });
