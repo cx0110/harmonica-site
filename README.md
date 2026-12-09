@@ -5,18 +5,19 @@
 
 ```
 harmonica-site/
-├── index.html          曲库首页（搜索 + 分类 chips + 全部曲目）
+├── index.html          曲库首页（搜索 + 分类 chips + 明暗主题）
 ├── song.html           谱面页（?id=huanghun 取曲）
-├── song-<id>.html      可选：build.js 生成的「一首歌一个固定网址」静态页
 ├── assets/
-│   ├── style.css       样式（含深色模式与打印样式）
-│   ├── app.js          引擎：解析谱面 → 音名 + 指法 → 渲染 / 播放 / 打印
+│   ├── style.css       样式（浅色 / 深色两套 + 打印样式）
+│   ├── theme.js        明暗主题切换（localStorage 记住选择）
+│   ├── index.js        曲库首页：搜索 / 分类
+│   ├── song.js         单曲页：编译、渲染、播放、指法表
+│   ├── score-core.js   转换核心：raw → jpFun 源码 + 音名 + 指法
+│   ├── vendor/jpfun.min.js  jpFun 1.4.0 排版引擎（Apache-2.0，随仓库固定版本）
 │   └── songs.js        曲库数据（要加新曲子就改这里）
 ├── tools/
-│   ├── build.js        可选构建：把每首歌生成独立静态页
-│   ├── verify.js       自检：音数 / 小节数 / 每小节拍数 / 音域（改完曲库跑一次）
-│   ├── browser_check.js 回归测试（需要 ego-browser）
-│   ├── check_new.js    回归测试：搜索 / chips / 拍号显示
+│   ├── verify.js       node 自检：23 首全量编译 + 音数 / 小节 / 时值 / 指法槽位
+│   ├── browser_check.js 浏览器回归（ego-browser，本地 8791 端口）
 │   ├── songs_data.py   校验脚本用的数据导出
 │   ├── octave_check.py 校验：本谱 vs 原谱，音高类 / 绝对八度比对
 │   ├── octave_delta.py 校验：八度差分布统计
@@ -25,6 +26,21 @@ harmonica-site/
 │   ├── check_jianpu.js 体检：源谱小节是否整拍 / 音域 / 建议八度
 │   └── add_jianpu_songs.js 生成：源谱 → songs.js 条目
 ```
+
+## 谱面交给 jpFun 引擎
+
+旧版是手写渲染器自己画数字、减时线、小节线；现在这些全部交给
+[jpFun](https://github.com/madderscientist/jpFun)（TypeScript 简谱 DSL 编译与排版引擎）：
+
+1. `assets/score-core.js` 把 `songs.js` 里的 `raw` 转成 jpFun 源码（时值、附点、延音线、小节线、换行）。
+2. 浏览器里用 `assets/vendor/jpfun.min.js` 编译、出 SVG 谱面；音名和指法作为两行歌词（`L:`）印在每个音符下面。
+3. 播放计划来自 jpFun 的 `compilePlayback`，发声还是页面自己的 WebAudio。
+
+没有构建步骤，也没有 CDN 依赖：`jpfun.min.js` 是固定版本（1.4.0）随仓库一起发布的，
+许可证是 Apache-2.0（见 `assets/vendor/jpfun-LICENSE.txt`；谱面字体 Bravura 的许可见 `assets/vendor/Bravura-LICENSE.txt`）。
+
+页面右上角的 **🌙 深色 / ☀ 浅色** 可以切换主题，选择记在浏览器里；
+单曲页的「听原曲」给的是网易云 / B 站 / YouTube 搜索链接，**站点不存版权音频**。
 
 ## 曲库里现在有什么（23 首）
 
@@ -120,13 +136,18 @@ python3 -m http.server 8791
 ### 加完曲子之后
 
 ```bash
-node tools/verify.js         # 自检：音数 / 小节数 / 每小节拍数 / 音域
-node tools/build.js          # 生成 song-<id>.html 静态页（可选）
-node tools/build.js --list   # 只看曲库里有什么
+node tools/verify.js         # 全量编译 23 首：音数 / 小节 / 每音时值 / 指法槽位 / 音域
 ```
 
 `verify.js` 里有一张 `EXPECT` 表（每首该有多少音、多少小节）——
 改谱后如果音数对不上，它会直接报错，比对着谱子数省事。
+
+浏览器回归（先起本地服务器）：
+
+```bash
+python3 -m http.server 8791 &
+ego-browser nodejs < tools/browser_check.js
+```
 
 ## 指法是怎么算出来的
 
@@ -163,7 +184,7 @@ node tools/build.js --list   # 只看曲库里有什么
 - **《黄昏》的核对结果**：本谱 161 个音与罗文原谱（1=E）**音高类 161/161 一致**；
   八度有 91 个音差一档（原谱带八度点，本谱没有）。
 - **《黄昏》仍是简化节奏**：按原谱逐音转写了音高，但只保留四分 / 八分，
-  **没有原谱的延音线与小节线**（页面上的小节线按时值推出来）。
+  **没有原谱的延音线**（页面上的小节线按时值推出来；跨小节的长音会用连音线接起来）。
   原谱的完整节奏写在「原版对照」里，对照着吹就是原曲的正规节奏。
   这条查了很多源（笛子简谱站只有图片谱、简谱之家域名已失效、MIDI 站全部 403），
   暂时没有可自动取的文本节奏源，所以留了这条说明而不是硬编一个节奏。
