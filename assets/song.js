@@ -225,8 +225,16 @@
     $('compare').innerHTML = html;
   }
 
+  /* 没有内容的卡片整张藏掉，别在页面上留一个空框 */
+  function setBlock(id, html) {
+    var box = $(id);
+    box.innerHTML = html || '';
+    var card = box.closest('.card');
+    if (card) card.classList.toggle('hidden', !String(html || '').trim());
+  }
+
   function buildRef() {
-    $('ref').innerHTML = song.ref || '';
+    setBlock('ref', song.ref);
     $('refTitle').textContent = song.refTitle || '原版对照';
     $('refSource').textContent = song.refSource || '';
   }
@@ -352,7 +360,7 @@
     $('sheetTitle').textContent = song.title;
     $('sheetArtist').textContent = song.artist + (song.year ? ' · ' + song.year : '');
     $('songInfo').innerHTML = (song.info || []).map(function (p) { return '<p>' + p + '</p>'; }).join('');
-    $('lyrics').innerHTML = song.lyrics || '';
+    setBlock('lyrics', song.lyrics);
     $('listen').innerHTML = '';
     buildListen();
 

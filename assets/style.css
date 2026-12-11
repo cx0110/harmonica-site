@@ -96,6 +96,9 @@ input[type=checkbox] { accent-color: var(--accent); }
 #score svg g[data-kind="note"].playing path { fill: var(--accent) !important; stroke: var(--accent) !important; }
 #score svg g[data-kind="note"].playing { filter: drop-shadow(0 0 3px rgba(179, 68, 46, .35)); }
 .score-error { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 13px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.frow { display: grid; grid-template-columns: 72px repeat(3, minmax(0, 1fr)); gap: 4px 8px; padding: 5px 2px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.frow.fhead { color: var(--sub); font-size: 11.5px; letter-spacing: .04em; }
+.frow .fh { color: var(--ink); font-weight: 600; }
 .legend { margin-top: 12px; font-size: 12px; color: var(--sub); line-height: 1.9; }
 .legend .plain, .legend .deep, .legend .half, .legend .warn { font-weight: 700; }
 .legend .deep, .info .deep { color: #2563eb; }
@@ -110,16 +113,14 @@ input[type=checkbox] { accent-color: var(--accent); }
 .cline .ln { flex: 0 0 20px; color: var(--sub); font-size: 11px; text-align: right; }
 
 /* ---------- 说明区 ---------- */
-.notes-area { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.notes-area { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
 .info { padding: 16px 18px; font-size: 13.5px; line-height: 1.75; }
 .info h3 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
 .info p { margin: 6px 0; }
 .info code { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 12px; }
 .info ul { margin: 6px 0; padding-left: 18px; }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 12.5px; }
-.kv span:nth-child(odd) { color: var(--sub); }
 .lyrics { white-space: pre-line; font-size: 13px; line-height: 1.9; color: var(--ink); }
-.lyrics .ch { color: var(--accent); font-weight: 700; }
+.lyrics .ch { display: block; color: var(--accent); font-weight: 700; margin-top: 8px; }
 .hidden { display: none !important; }
 .hint { font-size: 12px; color: var(--sub); margin-top: 6px; }
 footer { margin-top: 26px; font-size: 12px; color: var(--sub); text-align: center; }
